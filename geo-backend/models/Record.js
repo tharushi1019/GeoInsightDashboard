@@ -20,12 +20,14 @@ const recordSchema = new mongoose.Schema(
       feelsLike: Number,
       pressure: Number
     },
-    airQuality: {
-      parameter: String,
-      value: Number,
-      unit: String,
-      status: String
-    },
+    airQuality: [
+      {
+        parameter: { type: String },
+        value: { type: Number },
+        unit: { type: String },
+        status: { type: String },
+      }
+  ],
     fetchedAt: { type: Date } // Add fetchedAt field
   },
   { timestamps: true } // automatically adds createdAt and updatedAt

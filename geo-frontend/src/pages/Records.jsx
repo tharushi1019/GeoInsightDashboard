@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth0 } from "@auth0/auth0-react";
 import api from "../api";
@@ -11,23 +11,48 @@ export default function Records() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [deleting, setDeleting] = useState(null);
-  const [toast, setToast] = useState("");
-  const [undoData, setUndoData] = useState(null); // store record temporarily
+  const [toast, setToast] = useState(null);
+  const timerRef = useRef({});
   const navigate = useNavigate();
   const { getAccessTokenSilently } = useAuth0();
 
+  // Fetch saved records
   const fetchRecords = async () => {
     setLoading(true);
     setError("");
     try {
       const token = await getAccessTokenSilently();
       const res = await api.get("/records", {
-        headers: { 
+        headers: {
           Authorization: `Bearer ${token}`,
-          "x-api-key": import.meta.env.VITE_BACKEND_API_KEY 
-        }
+          "x-api-key": import.meta.env.VITE_BACKEND_API_KEY,
+        },
       });
-      setRecords(res.data || []);
+      const data = res.data || [];
+
+      // For each record, fetch air quality if not already present
+      const recordsWithAQ = await Promise.all(
+        data.map(async (rec) => {
+          if (!rec.airQuality || rec.airQuality.length === 0) {
+            try {
+              const aqRes = await api.get("/records/geo/airquality", {
+                params: { city: rec.metadata?.capital || rec.country },
+                headers: {
+                  Authorization: `Bearer ${token}`,
+                  "x-api-key": import.meta.env.VITE_BACKEND_API_KEY,
+                },
+              });
+              rec.airQuality = aqRes.data.results || [];
+            } catch (err) {
+              console.error("Failed to fetch air quality for", rec.country, err);
+              rec.airQuality = [];
+            }
+          }
+          return rec;
+        })
+      );
+
+      setRecords(recordsWithAQ);
     } catch (err) {
       console.error(err);
       setError("Failed to fetch records from backend.");
@@ -39,42 +64,40 @@ export default function Records() {
     fetchRecords();
   }, []);
 
-  const handleDelete = async (rec) => {
+  const handleDelete = (rec) => {
     setDeleting(rec._id);
-    setUndoData(rec);
     setRecords((prev) => prev.filter((r) => r._id !== rec._id));
-    
-    // Start 5-second timer for actual deletion
-    const timer = setTimeout(async () => {
-      if (!undoData) return; // if user already undid
-      try {
-        const token = await getAccessTokenSilently();
-        await api.delete(`/records/${rec._id}`, {
-          headers: { 
-            Authorization: `Bearer ${token}`,
-            "x-api-key": import.meta.env.VITE_BACKEND_API_KEY 
-          }
-        });
-        setUndoData(null);
-        setToast(""); // hide toast
-      } catch (err) {
-        console.error(err);
-        setError("Failed to delete snapshot from backend.");
-      }
-      setDeleting(null);
-    }, 5000);
 
-    // If user clicks Undo
     const undo = () => {
-      clearTimeout(timer);
+      clearTimeout(timerRef.current[rec._id]);
       setRecords((prev) => [rec, ...prev]);
-      setUndoData(null);
-      setToast("Deletion undone!");
+      setToast({ message: "Deletion undone!" });
       setDeleting(null);
     };
 
-    // Attach undo function to toast
     setToast({ message: "Snapshot deleted! Undo?", action: undo });
+
+    // Schedule actual deletion
+    timerRef.current[rec._id] = setTimeout(async () => {
+      try {
+        const token = await getAccessTokenSilently();
+        await api.delete(`/records/${rec._id}`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "x-api-key": import.meta.env.VITE_BACKEND_API_KEY,
+          },
+        });
+      } catch (err) {
+        console.error(err);
+        setError("Failed to delete snapshot from backend.");
+        // Re-add record on failure
+        setRecords((prev) => [rec, ...prev]);
+      } finally {
+        delete timerRef.current[rec._id];
+        setToast(null);
+        setDeleting(null);
+      }
+    }, 5000);
   };
 
   return (
@@ -100,7 +123,7 @@ export default function Records() {
       {/* Toast */}
       {toast && (
         <div className="fixed top-4 right-4 bg-purple-600 text-white px-4 py-2 rounded shadow-lg z-50 flex items-center gap-4">
-          <span>{toast.message || toast}</span>
+          <span>{toast.message}</span>
           {toast.action && (
             <button
               onClick={toast.action}
@@ -131,7 +154,9 @@ export default function Records() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {records.map((rec) => (
           <div key={rec._id} className="bg-white p-4 rounded-xl shadow-md relative">
-            <h2 className="text-xl font-semibold text-blue-600 mb-1">{rec.country || "Unknown Country"}</h2>
+            <h2 className="text-xl font-semibold text-blue-600 mb-1">
+              {rec.country || "Unknown Country"}
+            </h2>
             {rec.createdAt && (
               <p className="text-gray-400 text-sm mb-2">
                 Saved: {new Date(rec.createdAt).toLocaleString()}
@@ -139,7 +164,7 @@ export default function Records() {
             )}
             <CountryCard metadata={rec.metadata || {}} />
             <WeatherCard weather={rec.weather || {}} capital={rec.metadata?.capital || "N/A"} />
-            <AirQualityCard airQuality={rec.airQuality || { parameter: "N/A", value: "N/A", unit: "" }} />
+            <AirQualityCard airQuality={rec.airQuality || []} />
 
             <button
               onClick={() => handleDelete(rec)}
