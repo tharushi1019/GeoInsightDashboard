@@ -1,49 +1,46 @@
 import axios from "axios";
+import { useAuth0 } from "@auth0/auth0-react"; // 
 
-// Create a direct axios instance for components that can't use hooks
+// Default axios instance (no hooks) → for static usage
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || "http://localhost:5000/api",
 });
 
-// Add API key to all requests
+// Always attach API key
 api.interceptors.request.use(
   (config) => {
     config.headers["x-api-key"] = import.meta.env.VITE_BACKEND_API_KEY;
     return config;
   },
-  (error) => {
-    return Promise.reject(error);
-  }
+  (error) => Promise.reject(error)
 );
 
-// Create a custom hook for components that can use hooks
+// Custom hook (with OAuth + API key) → for authenticated calls
 export const useApi = () => {
+  const { getAccessTokenSilently } = useAuth0();
+
   const apiWithAuth = axios.create({
     baseURL: import.meta.env.VITE_API_URL || "http://localhost:5000/api",
   });
 
-  // Add request interceptor to include auth token
   apiWithAuth.interceptors.request.use(
     async (config) => {
-      // Add API key to all requests
+      // Always add API key
       config.headers["x-api-key"] = import.meta.env.VITE_BACKEND_API_KEY;
-      
-      // Try to add auth token if available
+
+      // Try to add OAuth2 token
       try {
-        const { getAccessTokenSilently } = await import("@auth0/auth0-react");
         const token = await getAccessTokenSilently();
         if (token) {
           config.headers.Authorization = `Bearer ${token}`;
         }
-      } catch (error) {
+      } catch (err) {
         console.log("No auth token available");
       }
-      
+
       return config;
     },
-    (error) => {
-      return Promise.reject(error);
-    }
+    (error) => Promise.reject(error)
   );
 
   return apiWithAuth;

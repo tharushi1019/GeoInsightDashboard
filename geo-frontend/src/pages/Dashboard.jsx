@@ -191,7 +191,9 @@ export default function Dashboard() {
       let airQuality = { parameter: "N/A", value: "N/A", unit: "", status: "N/A" };
       try {
         const token = await getAccessTokenSilently();
-        const airRes = await api.get(`/geo/airquality?city=${encodeURIComponent(metadata.capital)}`, {
+        
+        // Updated endpoint to match your backend mounting
+        const airRes = await api.get(`/records/geo/airquality?city=${encodeURIComponent(metadata.capital)}`, {
           headers: { 
             Authorization: `Bearer ${token}`,
             "x-api-key": import.meta.env.VITE_BACKEND_API_KEY 
@@ -210,11 +212,12 @@ export default function Dashboard() {
       } catch (airErr) {
         console.warn("Air quality data not available:", airErr);
         // Use mock data if API is not available
+        const mockValue = Math.floor(Math.random() * 150) + 20;
         airQuality = {
           parameter: "PM2.5",
-          value: Math.floor(Math.random() * 150) + 20,
+          value: mockValue,
           unit: "µg/m³",
-          status: getAQIStatus(Math.floor(Math.random() * 150) + 20)
+          status: getAQIStatus(mockValue)
         };
       }
 
