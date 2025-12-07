@@ -1,96 +1,143 @@
-import React from 'react';
+import React from "react";
 
-const AirQualityCard = ({ airQuality = [], className = '' }) => {
-  // If airQuality is an array, take the first measurement as main display
-  const main = Array.isArray(airQuality) ? airQuality[0] || {} : airQuality;
-
-  const status = main.status || "Unknown";
-  const value = main.value ?? "-";
-  const unit = main.unit ?? "";
-  const parameter = main.parameter ?? "N/A";
-
-  const getAQIColor = (status) => {
-    switch (status.toLowerCase()) {
-      case 'good': return 'text-green-600 bg-green-50 border-green-200';
-      case 'moderate': return 'text-yellow-600 bg-yellow-50 border-yellow-200';
-      case 'unhealthy for sensitive': return 'text-orange-600 bg-orange-50 border-orange-200';
-      case 'unhealthy': return 'text-red-600 bg-red-50 border-red-200';
-      case 'very unhealthy': return 'text-red-700 bg-red-100 border-red-300';
-      case 'hazardous': return 'text-purple-600 bg-purple-50 border-purple-200';
-      default: return 'text-gray-600 bg-gray-50 border-gray-200';
-    }
+export default function AirQualityCard({ airQuality = [], fallback = false, className = "" }) {
+  // Helper function to get color based on AQI status
+  const getStatusColor = (status) => {
+    const statusLower = (status || "").toLowerCase();
+    if (statusLower.includes("good")) return "text-green-600";
+    if (statusLower.includes("moderate")) return "text-yellow-600";
+    if (statusLower.includes("unhealthy for sensitive")) return "text-orange-600";
+    if (statusLower.includes("unhealthy")) return "text-red-600";
+    if (statusLower.includes("very unhealthy")) return "text-purple-600";
+    if (statusLower.includes("hazardous")) return "text-red-800";
+    return "text-gray-600";
   };
 
-  const getAQIIcon = (status) => {
-    switch (status.toLowerCase()) {
-      case 'good': return '✅';
-      case 'moderate': return '⚠️';
-      case 'unhealthy for sensitive':
-      case 'unhealthy': return '🔶';
-      case 'very unhealthy': return '🔴';
-      case 'hazardous': return '☠️';
-      default: return '🌫️';
-    }
+  // Helper function to get background color for status badge
+  const getStatusBgColor = (status) => {
+    const statusLower = (status || "").toLowerCase();
+    if (statusLower.includes("good")) return "bg-green-100";
+    if (statusLower.includes("moderate")) return "bg-yellow-100";
+    if (statusLower.includes("unhealthy for sensitive")) return "bg-orange-100";
+    if (statusLower.includes("unhealthy")) return "bg-red-100";
+    if (statusLower.includes("very unhealthy")) return "bg-purple-100";
+    if (statusLower.includes("hazardous")) return "bg-red-200";
+    return "bg-gray-100";
   };
 
-  const getHealthRecommendation = (status) => {
-    switch (status.toLowerCase()) {
-      case 'good': return 'Air quality is good. Enjoy outdoor activities!';
-      case 'moderate': return 'Air quality is acceptable for most people.';
-      case 'unhealthy for sensitive': return 'Sensitive individuals should limit outdoor activities.';
-      case 'unhealthy': return 'Everyone should limit prolonged outdoor activities.';
-      case 'very unhealthy': return 'Avoid outdoor activities. Stay indoors if possible.';
-      case 'hazardous': return 'Health warnings of emergency conditions. Stay indoors.';
-      default: return 'Air quality data not available.';
-    }
-  };
-
-  return (
-    <div className={`bg-white rounded-lg shadow-md p-6 ${className}`}>
-      <div className="flex items-center justify-between mb-4">
-        <h3 className="text-lg font-semibold text-gray-800 flex items-center">
-          🌫️ Air Quality
-        </h3>
-        <span className="text-2xl">{getAQIIcon(status)}</span>
-      </div>
-
-      <div className="space-y-4">
-        {/* AQI Value Display */}
-        <div className="text-center py-3 bg-gray-50 rounded-lg">
-          <div className="flex items-center justify-center space-x-2">
-            <span className="text-2xl font-bold text-gray-800">{value}</span>
-            {unit && <span className="text-sm text-gray-600">{unit}</span>}
+  // No data available
+  if (!Array.isArray(airQuality) || airQuality.length === 0) {
+    return (
+      <div className={`bg-white rounded-lg p-6 shadow ${className}`}>
+        <div className="flex items-center gap-2 mb-4">
+          <span className="text-2xl">💨</span>
+          <h3 className="text-xl font-semibold text-gray-800">Air Quality</h3>
+        </div>
+        
+        {fallback ? (
+          <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+            <p className="text-sm text-yellow-800">
+              ⚠️ No air quality monitoring stations found for this location.
+            </p>
+            <p className="text-xs text-yellow-700 mt-2">
+              This country may not have active monitoring stations in the OpenAQ network.
+            </p>
           </div>
-          {parameter !== 'N/A' && (
-            <p className="text-xs text-gray-500 mt-1">{parameter}</p>
-          )}
-        </div>
-
-        {/* Status Badge */}
-        <div className={`px-3 py-2 rounded-lg border text-center ${getAQIColor(status)}`}>
-          <span className="text-sm font-semibold">{status}</span>
-        </div>
-
-        {/* Health Recommendation */}
-        <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
-          <p className="text-xs text-blue-800 text-center">
-            💡 {getHealthRecommendation(status)}
-          </p>
-        </div>
-
-        {/* Additional Info: show other measurements if available */}
-        {Array.isArray(airQuality) && airQuality.length > 1 && (
-          <div className="text-xs text-gray-500 pt-2 border-t border-gray-100 space-y-1">
-            {airQuality.slice(1).map((m, i) => (
-              <p key={i}>
-                {m.parameter}: {m.value} {m.unit} ({m.status})
-              </p>
-            ))}
+        ) : (
+          <div className="bg-gray-50 border border-gray-200 rounded-lg p-4">
+            <p className="text-sm text-gray-600">
+              No air quality measurements available at this time.
+            </p>
           </div>
         )}
       </div>
+    );
+  }
+
+  // Get the primary measurement (usually PM2.5)
+  const primaryMeasurement = airQuality.find(aq => 
+    aq.parameter?.toLowerCase().includes('pm2.5') || 
+    aq.parameter?.toLowerCase().includes('pm25')
+  ) || airQuality[0];
+
+  return (
+    <div className={`bg-white rounded-lg p-6 shadow ${className}`}>
+      {/* Header */}
+      <div className="flex items-center gap-2 mb-4">
+        <span className="text-2xl">💨</span>
+        <h3 className="text-xl font-semibold text-gray-800">Air Quality</h3>
+      </div>
+
+      {/* Primary Measurement Display */}
+      {primaryMeasurement && (
+        <div className="mb-6 text-center">
+          <div className="mb-2">
+            <span className="text-4xl font-bold text-gray-800">
+              {primaryMeasurement.value}
+            </span>
+            <span className="text-xl text-gray-600 ml-2">
+              {primaryMeasurement.unit}
+            </span>
+          </div>
+          <div className={`inline-block px-4 py-1 rounded-full ${getStatusBgColor(primaryMeasurement.status)}`}>
+            <span className={`text-sm font-semibold ${getStatusColor(primaryMeasurement.status)}`}>
+              {primaryMeasurement.status}
+            </span>
+          </div>
+          <p className="text-xs text-gray-500 mt-2">
+            {primaryMeasurement.parameter} — {primaryMeasurement.locationName}
+          </p>
+        </div>
+      )}
+
+      {/* All Measurements List - Show first 3 */}
+      <div className="space-y-3">
+        {airQuality.slice(0, 3).map((aq, i) => (
+          <div key={i} className="border-t border-gray-100 pt-3">
+            <div className="flex justify-between items-center">
+              <div>
+                <p className="text-sm font-medium text-gray-700">
+                  {aq.parameter}
+                </p>
+                <p className="text-xs text-gray-500">
+                  {aq.locationName}
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="text-lg font-semibold text-gray-800">
+                  {aq.value} <span className="text-sm text-gray-600">{aq.unit}</span>
+                </p>
+                <span className={`text-xs font-medium ${getStatusColor(aq.status)}`}>
+                  {aq.status}
+                </span>
+              </div>
+            </div>
+          </div>
+        ))}
+        
+        {/* Show indicator if there are more measurements */}
+        {airQuality.length > 3 && (
+          <div className="text-center pt-2">
+            <p className="text-xs text-gray-500">
+              +{airQuality.length - 3} more parameters available
+            </p>
+          </div>
+        )}
+      </div>
+
+      {/* Footer Info */}
+      {airQuality.length > 0 && airQuality[0].measuredAt && (
+        <div className="mt-4 pt-3 border-t border-gray-100">
+          <p className="text-xs text-gray-500 text-center">
+            Last updated: {new Date(airQuality[0].measuredAt).toLocaleString('en-US', {
+              month: 'short',
+              day: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit'
+            })}
+          </p>
+        </div>
+      )}
     </div>
   );
-};
-
-export default AirQualityCard;
+}
